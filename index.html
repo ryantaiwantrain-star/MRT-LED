@@ -33,7 +33,7 @@ function destEnglishLayout(text,width){let key=width+'|'+text;if(destLayoutCache
 function destinationSingleY(m){
  if(!m.pixelFont)return 2+17-m.baseline;
  const ref=textMask('H');let bottom=ref.length-1;while(bottom>=0&&!ref[bottom].some(Boolean))bottom--;
- return fitY(ref,2)+bottom-6;
+ return fitY(ref,2)+bottom-7;
 }
 function drawDestination(p,dx,dest,en=false){
  const code=destCode(dest),col=destColor(dest),left=noBadge()?2:14,right=78;
