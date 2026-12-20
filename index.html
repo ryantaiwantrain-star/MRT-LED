@@ -29,7 +29,22 @@ const destLayoutCache=new Map();
 function destPixelMask(text,w){let rows=Array.from({length:8},()=>[]);for(const c of text){let g=destPixelFonts[w][c];if(c===' '){for(let r of rows)r.push(0,0);continue}if(!g){g=destPixelFonts[4][c]||destPixelFonts[3][c]||destPixelFonts[5][c];if(!g){let m=textMask(c),lo=m[0].length,hi=-1;for(const r of m)r.forEach((v,i)=>{if(v){lo=Math.min(lo,i);hi=Math.max(hi,i)}});if(hi<lo)continue;let top=m.findIndex(r=>r.some(Boolean)),bottom=m.length-1;while(bottom>=0&&!m[bottom].some(Boolean))bottom--;if(bottom-top>=8)return null;g=Array.from({length:8},(_,i)=>i+top<=bottom?m[i+top].slice(lo,hi+1).map(Number).join(''):'0'.repeat(hi-lo+1));}}for(let i=0;i<8;i++)rows[i].push(...Array.from(g[i],Number),0)}let end=rows[0].length;while(end>0&&rows.every(r=>!r[end-1]))end--;let out=rows.map(r=>r.slice(0,end));out.pixelFont=true;return out}
 function trimDestMask(m){let t=m.findIndex(r=>r.some(Boolean)),b=m.length-1;if(t<0)return null;while(b>t&&!m[b].some(Boolean))b--;let out=inkMask(m.slice(t,b+1));out.baseline=17-t;return out}
 function telenetCompact(text){let rows=Array.from({length:48},()=>[]),space=false;for(let c of text){if(/\s/.test(c)){space=true;continue}let m=textMask(c);if(!m.some(r=>r.some(Boolean)))return null;m=inkMask(m);let gap=rows[0].length?(space?3:1):0;for(let y=0;y<48;y++)rows[y].push(...Array(gap).fill(0),...(m[y]||Array(m[0].length).fill(0)));space=false}return trimDestMask(rows)}
-function destEnglishLayout(text,width){let key=width+'|'+text;if(destLayoutCache.has(key))return destLayoutCache.get(key);let words=text.trim().split(/\s+/);let fits=m=>m&&m[0].length<=width&&m.length<=20;function attempt(ws){for(let make of [t=>trimDestMask(textMask(t)),telenetCompact,...[5,4,3].map(w=>t=>destPixelMask(t,w))]){let one=make(ws.join(' '));if(fits(one))return [one];let best=null,score=Infinity;for(let i=1;i<ws.length;i++){let a=make(ws.slice(0,i).join(' ')),b=make(ws.slice(i).join(' '));if(!fits(a)||!fits(b)||a.length+b.length+1>20)continue;let penalty=Math.abs(a[0].length-b[0].length)+(/^(Station|Park|Center|Centre|School|Hospital|Airport)$/i.test(ws[i])?8:0);if(penalty<score){score=penalty;best=[a,b]}}if(best)return best}return null}let result=attempt(words);if(!result){let short=text.replace(/International/g,'Intl.').replace(/Elementary School/g,'Elem. School').replace(/Senior High School/g,'Sr. High School').replace(/Technology/g,'Tech.').replace(/University/g,'Univ.').replace(/Industrial/g,'Ind.').replace(/Municipal/g,'Mun.').replace(/Station/g,'Sta.');result=attempt(short.split(/\s+/))}if(!result)result=[destPixelMask('...',3)];if(destLayoutCache.size>1000)destLayoutCache.clear();destLayoutCache.set(key,result);return result}
+// Destination-only fitting; preserve individual glyphs and at least one blank column.
+function destFitTelenet(text,width,minRatio=0.65,wordGap=3){
+ let gs=[],gap=0;for(const c of text){if(/\s/.test(c)){gap=wordGap;continue}let m=inkMask(textMask(c));if(!m.some(r=>r.some(Boolean)))continue;gs.push({m,gap:gs.length?Math.max(1,gap):0,w:m[0].length});gap=0}
+ if(!gs.length)return null;let total=gs.reduce((n,g)=>n+g.w+g.gap,0),space=gs.reduce((n,g)=>n+g.gap,0),avail=width-space,ink=total-space;
+ if(avail<gs.length||avail/ink<minRatio)return null;
+ let ratio=Math.min(1,avail/ink),used=0,ideal=0,rows=Array.from({length:24},()=>[]);
+ for(let g of gs){ideal+=g.w*ratio;let w=Math.max(1,Math.round(ideal)-used);used+=w;let m=resizeArtMask(g.m,w/g.w,1,'smart');for(let y=0;y<24;y++)rows[y].push(...Array(g.gap).fill(0),...m[y]);}
+ if(rows[0].length>width)return null;let out=trimDestMask(rows);if(out)out.scale=ratio;return out;
+}
+function destEnglishLayout(text,width){let key=width+'|'+text;if(destLayoutCache.has(key))return destLayoutCache.get(key);let words=text.trim().split(/\s+/);let fits=m=>m&&m[0].length<=width&&m.length<=20;
+ function pair(make,shrink=false){let best=null,score=Infinity;for(let i=1;i<words.length;i++){let a=make(words.slice(0,i).join(' ')),b=make(words.slice(i).join(' '));if(!a||!b)continue;if(shrink){let h=Math.min(1,9/Math.max(a.length,b.length));a=resizeArtMask(a,1,h,'smart');b=resizeArtMask(b,1,h,'smart')}if(!fits(a)||!fits(b)||a.length+b.length+1>20)continue;let penalty=Math.abs(a[0].length-b[0].length);if(penalty<score){score=penalty;best=[a,b]}}return best}
+ let original=trimDestMask(textMask(text)),compact=telenetCompact(text),scaled=destFitTelenet(text,width,.70);let result=fits(original)?[original]:fits(compact)?[compact]:fits(scaled)?[scaled]:pair(t=>destFitTelenet(t,width,.65),true);
+ if(!result)for(let w of [5,4,3]){let m=destPixelMask(text,w);result=fits(m)?[m]:pair(t=>destPixelMask(t,w));if(result)break}
+ if(!result){let m=destFitTelenet(text,width,0,1);if(fits(m))result=[m]}
+ if(!result)result=[destPixelMask('...',3)];if(destLayoutCache.size>1000)destLayoutCache.clear();destLayoutCache.set(key,result);return result}
+function destChineseLayout(text,width){let key='zh|'+width+'|'+text;if(destLayoutCache.has(key))return destLayoutCache.get(key);let m=inkMask(textMask(text));if(m[0].length>width){let fitted=destFitTelenet(text,width,0,1);if(fitted){let full=Array.from({length:24},()=>Array(fitted[0].length).fill(0));let top=17-fitted.baseline;fitted.forEach((r,y)=>{if(full[top+y])full[top+y]=r});m=full}else m=resizeArtMask(m,width/m[0].length,1,'smart')}destLayoutCache.set(key,m);return m}
 
 function destinationSingleY(m){
  if(!m.pixelFont)return 2+17-m.baseline;
@@ -42,11 +57,11 @@ function drawDestination(p,dx,dest,en=false){
  for(let y=0;y<24;y++)for(let x=0;x<80;x++)if(y<2||y>=22||x<2||x>=78)p.set(col,(y*448+dx+x)*3);
  const letters={Y:['10001','10001','01010','00100','00100','00100','00100'],C:['01111','10000','10000','10000','10000','10000','01111'],R:['11110','10001','10001','11110','10100','10010','10001'],G:['01111','10000','10000','10111','10001','10001','01111'],O:['01110','10001','10001','10001','10001','10001','01110'],B:['1110','1001','1001','1110','1001','1001','1110'],L:['100','100','100','100','100','100','111']};
  if(code!=='1'){for(let y=4;y<20;y++)for(let x=3;x<14;x++)if(y===4||y===19||x===3||x===13)p.set(col,(y*448+dx+x)*3);
- let badge=Array.from({length:7},(_,y)=>Array.from(code).map(c=>letters[c][y]).join('0').split('').map(Number));
+ let badge=Array.from({length:7},(_,y)=>Array.from(code).map(c=>(letters[c]||letters.L)[y]).join('0').split('').map(Number));
  put(p,badge,dx+3+Math.floor((11-badge[0].length)/2),8,col,dx+4,dx+13);}
  if(en){let lines=destEnglishLayout(destinationLabel(dest,true),right-left);let gap=lines.length>1&&lines.reduce((n,m)=>n+m.length,0)<=18?2:1;let y=lines.length===1?fitY(lines[0],destinationSingleY(lines[0]),2,22):2+Math.floor((20-lines.reduce((n,m)=>n+m.length,0)-(lines.length-1)*gap)/2);for(let m of lines){put(p,m,dx+left+Math.floor((right-left-m[0].length)/2),y,col,dx+left,dx+right);y+=m.length+gap}return;}
  let label=destinationLabel(dest,false),zhDest=/^\p{Script=Han}{2}$/u.test(label)?Array.from(label).join('  '):label;
- let m=textMask(en?(destinationLabel(dest,true)):zhDest),lo=m[0].length,hi=-1;
+ let m=destChineseLayout(zhDest,right-left),lo=m[0].length,hi=-1;
  for(const r of m)r.forEach((v,x)=>{if(v){lo=Math.min(lo,x);hi=Math.max(hi,x)}});if(hi<lo)return;
  m=m.map(r=>r.slice(lo,hi+1));let start=left+Math.floor((right-left-m[0].length)/2);
  put(p,m,dx+start,fitY(m,en?2:2+Math.round(Number($('destY').value)||0),2,22),col,dx+left,dx+right);
