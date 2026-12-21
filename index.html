@@ -148,18 +148,18 @@ function histPart(k,a,b){let rows=presets[k],i=rows.findIndex(r=>r[0]===a),j=row
 function histAdd(id,label,era,color,parts){let k='HIST:'+id;historyRoutes[k]={era,color};presetLabels[k]=label;presets[k]=parts.flat().filter((r,i,a)=>!i||r[0]!==a[i-1][0]).map(r=>[r[0],r[1],r[2],r[3]||'',r[4]||'',r[5]||'','',r[7]||'',k]);}
 const hr=(a,b)=>histPart('R',a,b),hg=(a,b)=>histPart('G',a,b),ho=(a,b,k='O蘆洲')=>histPart(k,a,b),hb=(a,b)=>histPart('BL',a,b);
 for(let [id,era,tag] of [['pre','pre','北投南勢角分流前'],['luz','luz','蘆洲線通車後'],['xin','xin','新莊線通車後'],['dong','dong','東門通車後'],['xinyi','xinyi','信義線通車後']]){
- histAdd('TX'+id,'淡水－新店（'+tag+'）',era,'R',[hr('淡水','中正紀念堂'),hg('中正紀念堂','新店')]);
- if(['pre','luz','xin'].includes(era))histAdd('BN'+id,'北投－南勢角（'+tag+'）',era,'R',[hr('北投','中正紀念堂'),hg('中正紀念堂','古亭'),ho('古亭','南勢角')]);
+ histAdd('TX'+id,'淡水－新店（'+tag+'）',era,'G',[hr('淡水','中正紀念堂'),hg('中正紀念堂','新店')]);
+ if(['pre','luz','xin'].includes(era))histAdd('BN'+id,'北投－南勢角（'+tag+'）',era,'O',[hr('北投','中正紀念堂'),hg('中正紀念堂','古亭'),ho('古亭','南勢角')]);
  histAdd('BL'+id,'板南線（'+tag+'）',era,'BL',[hb('永寧','南港展覽館')]);
  histAdd('XN'+id,era==='xinyi'?'西門－台電大樓':'西門－中正紀念堂（'+tag+'）',era,'G',[hg('西門',era==='xinyi'?'台電大樓':'中正紀念堂')]);
 }
-histAdd('TN','淡水－南勢角','early','R',[hr('淡水','中正紀念堂'),hg('中正紀念堂','古亭'),ho('古亭','南勢角')]);
+histAdd('TN','淡水－南勢角','early','O',[hr('淡水','中正紀念堂'),hg('中正紀念堂','古亭'),ho('古亭','南勢角')]);
 histAdd('BT','北投－台電大樓','dong','R',[hr('北投','中正紀念堂'),hg('中正紀念堂','台電大樓')]);
 histAdd('BX','北投－象山','xinyi','R',[hr('北投','象山')]);
 histAdd('L','蘆洲－忠孝新生','luz','O',[ho('蘆洲','忠孝新生')]);
 histAdd('LX','蘆洲－忠孝新生（新莊線通車後）','xin','O',[ho('蘆洲','忠孝新生')]);
 histAdd('F','輔大－忠孝新生','xin','O',[ho('輔大','忠孝新生','O新莊')]);
-function historyTransferKeys(r){let k=r?.[8],h=historyRoutes[k];if(!h)return [];let n=r[0],e=h.era,id=k.slice(5),t=e==='xinyi'?'TX':'T',o=e==='luz'?'L':e==='xin'?'H':['dong','xinyi'].includes(e)?'O':null;let a=[];if(id.startsWith('BL')){if(['西門','台北車站'].includes(n))a.push(t);if(n==='忠孝復興'||n==='南港展覽館')a.push('W');if(n==='忠孝新生'&&o)a.push(o)}else if(id.startsWith('XN')){if(n==='西門')a.push('B');if(n==='中正紀念堂')a.push(t);if(n==='古亭'&&o)a.push(o)}else if(h.color==='O'){if(n==='忠孝新生')a.push('B');if(n==='民權西路')a.push(t)}else{if(['台北車站','中正紀念堂'].includes(n)&&e!=='early')a.push('B');if(n==='古亭'){if(id.startsWith('BN')&&$('destination').value==='南勢角')a.push('X');else if(id.startsWith('TX')&&['pre','luz','xin'].includes(e)&&$('destination').value==='新店')a.push('N');else if(['dong','xinyi'].includes(e))a.push('O')}if(n==='民權西路'&&o)a.push(o);if(n==='大安'&&e==='xinyi')a.push('W');if(n==='中正紀念堂'&&e==='xinyi'&&id!=='BX')a.push('S');if(n==='東門'&&e==='xinyi')a.push('O')}
+function historyTransferKeys(r){let k=r?.[8],h=historyRoutes[k];if(!h)return [];let n=r[0],e=h.era,id=k.slice(5),t=e==='xinyi'?'TX':'T',o=e==='luz'?'L':e==='xin'?'H':['dong','xinyi'].includes(e)?'O':null;let a=[];if(id.startsWith('BL')){if(['西門','台北車站'].includes(n))a.push(t);if(n==='忠孝復興'||n==='南港展覽館')a.push('W');if(n==='忠孝新生'&&o)a.push(o)}else if(id.startsWith('XN')){if(n==='西門')a.push('B');if(n==='中正紀念堂')a.push(t);if(n==='古亭'&&o)a.push(o)}else if(['L','LX','F'].includes(id)){if(n==='忠孝新生')a.push('B');if(n==='民權西路')a.push(t)}else{if(['台北車站','中正紀念堂'].includes(n)&&e!=='early')a.push('B');if(n==='古亭'){if(id.startsWith('BN')&&$('destination').value==='南勢角')a.push('X');else if(id.startsWith('TX')&&['pre','luz','xin'].includes(e)&&$('destination').value==='新店')a.push('N');else if(['dong','xinyi'].includes(e))a.push('O')}if(n==='民權西路'&&o)a.push(o);if(n==='大安'&&e==='xinyi')a.push('W');if(n==='中正紀念堂'&&e==='xinyi'&&id!=='BX')a.push('S');if(n==='東門'&&e==='xinyi')a.push('O')}
 return [...new Set(a)];}
 function historyPages(r){let edit=stationEdits[stationKey(r)]||{};if(edit.transferOn===false)return [];let keys=historyTransferKeys(r);return [false,true].flatMap(en=>{let custom=edit[en?'transferEn':'transferZh'];let texts=custom?[custom]:keys.map(k=>{let t=historyTemplates[k],name=editedRow(r)[en?1:0];return en?`${name} (Transfer: ${t[3]})`:`${name}(轉乘${t[2]})`});return texts.map(text=>({en,kind:'transfer',text,long:halfWidth(text)>36}));});}
 
